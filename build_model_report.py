@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import html
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 
 SOURCE = Path("model_output/risk_trend_model_results.json")
+# --source ak 渲染备份结果，输入和输出文件都与 Wind 版分开，互不覆盖。
+AK_SOURCE = Path("model_output/risk_trend_model_results_ak.json")
 OUTPUT_DIR = Path("model_output")
 # Shown as both the browser-tab title and the page heading.
 REPORT_TITLE = "风险趋势日度结果"
@@ -108,7 +111,10 @@ def coverage_row(row: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    data = json.loads(SOURCE.read_text(encoding="utf-8"))
+    index = sys.argv.index("--source") + 1 if "--source" in sys.argv else -1
+    use_ak = index > 0 and index < len(sys.argv) and sys.argv[index] == "ak"
+    source = AK_SOURCE if use_ak else SOURCE
+    data = json.loads(source.read_text(encoding="utf-8"))
     records = data["records"]
     audit = data["audit_records"]
     coverage = data["coverage"]
@@ -121,8 +127,9 @@ def main() -> None:
     # Name the files after the delivered range so a new run never overwrites an
     # earlier trading day's report.
     span = f"{available_dates[0].replace('-', '')}_{available_dates[-1].replace('-', '')}"
-    target = OUTPUT_DIR / f"风险趋势日度择时模型结果_{span}.html"
-    clean_target = OUTPUT_DIR / f"风险趋势日度择时模型结果_{span}_简版.html"
+    tag = "_公开源备份" if use_ak else ""
+    target = OUTPUT_DIR / f"风险趋势日度择时模型结果_{span}{tag}.html"
+    clean_target = OUTPUT_DIR / f"风险趋势日度择时模型结果_{span}{tag}_简版.html"
     date_options_html = "\n".join(
         f"<label><input type='checkbox' data-date-filter='{html.escape(date)}' checked> {html.escape(date)}</label>"
         for date in available_dates
@@ -158,17 +165,28 @@ def main() -> None:
     )
 
     # The 简版 keeps the heading but drops the data-source note from the subtitle.
+    source_note = "公开源备份口径（akshare，非 Wind）" if use_ak else "基于 Wind 日度行情全历史计算"
     header_section = (f"<header><h1>{REPORT_TITLE}</h1><div class='subtitle'>"
-                      f"{html.escape(metadata['结果区间'])}｜基于 Wind 日度行情全历史计算</div></header>")
+                      f"{html.escape(metadata['结果区间'])}｜{source_note}</div></header>")
     header_clean = (f"<header><h1>{REPORT_TITLE}</h1><div class='subtitle'>"
                     f"{html.escape(metadata['结果区间'])}</div></header>")
 
     # Sections the 简版 drops.  They are built once and substituted into the
     # document, so removing them is a lookup rather than a byte-exact re-match
     # of markup duplicated in two places.
-    note_section = (f"<section class='note'><strong>口径与数据说明</strong><ul>{metadata_html}"
+    backup_banner = ("\n<section class='note'><strong>⚠ 这是公开源备份结果，不是 Wind 口径</strong><ul>"
+                     "<li>Wind 配额不可用时的 Plan B，正常更新请用 Wind 版报告。</li>"
+                     "<li><strong>申万一级行业</strong>的公开源序列缺交易日，缺口处 TMP/JAX 斜率失真，"
+                     "顶底提示不可信；宽基指数、中证系列与黄金的信号与 Wind 实测一致。</li>"
+                     "<li>万得全A、万得微盘股、万得双创公开源没有，本报告不含这 3 个标的。</li>"
+                     "<li>总市值公开源不提供，全部按“—”展示。</li></ul></section>") if use_ak else ""
+
+    missing_note = ("<li><strong>字段缺失：</strong>总市值在公开源不提供，全部按“—”展示；"
+                    "其他结果字段均已返回。</li>" if use_ak else
                     "<li><strong>字段缺失：</strong>中证转债（000832.CSI）与 SHFE黄金（AU.SHF）的总市值字段在 Wind 中"
-                    "未提供，按“—”展示；其他结果字段均已返回。</li></ul></section>")
+                    "未提供，按“—”展示；其他结果字段均已返回。</li>")
+    note_section = (f"<section class='note'><strong>口径与数据说明</strong><ul>{metadata_html}"
+                    f"{missing_note}</ul></section>")
     audit_section = ("<details><summary>查看计算审计字段（TR、TREND、TMP/JAX SLOPE、分位数与连续天数）</summary>"
                      "<div class='table-wrap'><table><thead><tr><th>日期</th><th>代码</th><th>简称</th><th>类别</th>"
                      "<th>TR</th><th>TREND</th><th>TMP_SLOPE</th><th>JAX_SLOPE</th><th>TMP_PCT</th><th>JAX_PCT</th>"
@@ -220,7 +238,7 @@ def main() -> None:
 </style>
 </head>
 <body><main class='page'>
-{header_section}
+{header_section}{backup_banner}
 <section class='summary'><div class='card'><strong>{len(coverage)}</strong><span>覆盖指数</span></div><div class='card'><strong>{len(set(row['日期'] for row in records))}</strong><span>交易日</span></div><div class='card'><strong>{len(records)}</strong><span>结果记录</span></div><div class='card'><strong>{sum(row['局部顶底提示建议'] != '无' for row in records)}</strong><span>触发提示</span></div></section>
 {note_section}
 <h2>结果明细</h2>
