@@ -18,7 +18,7 @@ REPORT_TITLE = "风险趋势日度结果"
 
 SIGNAL_FILTERS = ["无", "局部底左侧信号", "局部底右侧信号", "局部顶左侧信号", "局部顶右侧信号"]
 # 展示顺序；数据里出现的其他类别会按首次出现顺序接在后面，不会被丢掉。
-CATEGORY_ORDER = ["宽基指数", "商品期货", "申万一级行业"]
+CATEGORY_ORDER = ["宽基指数", "港股指数", "商品期货", "申万一级行业"]
 RESULT_COLUMNS = [
     "日期", "代码", "简称", "类别", "总市值(亿元)", "成交额(亿元)", "收盘价", "当日涨跌幅(%)",
     "风险度", "综合动量", "TMP", "JAX", "综合评分", "局部顶底提示建议",
@@ -119,7 +119,10 @@ def main() -> None:
     audit = data["audit_records"]
     coverage = data["coverage"]
     metadata = data["metadata"]
-    records_html = "\n".join(result_row(row) for row in records)
+    # 默认日期降序，直接按最终顺序输出，省掉载入时对上千行的重排。排序只翻转
+    # 日期：同日内保持代码升序，前端的 data-order 取 DOM 次序，升降序都对。
+    display_records = sorted(records, key=lambda row: row["日期"], reverse=True)
+    records_html = "\n".join(result_row(row) for row in display_records)
     audit_html = "\n".join(audit_row(row) for row in audit)
     coverage_html = "\n".join(coverage_row(row) for row in coverage)
     metadata_html = "\n".join(f"<li><strong>{html.escape(key)}：</strong>{html.escape(str(value))}</li>" for key, value in metadata.items())
@@ -242,7 +245,7 @@ def main() -> None:
 <section class='summary'><div class='card'><strong>{len(coverage)}</strong><span>覆盖指数</span></div><div class='card'><strong>{len(set(row['日期'] for row in records))}</strong><span>交易日</span></div><div class='card'><strong>{len(records)}</strong><span>结果记录</span></div><div class='card'><strong>{sum(row['局部顶底提示建议'] != '无' for row in records)}</strong><span>触发提示</span></div></section>
 {note_section}
 <h2>结果明细</h2>
-<div class='toolbar'><details class='filter-picker'><summary id='date-filter-summary'>日期（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='dates-all'>全选</button><button type='button' data-filter-action='dates-none'>清空</button></div>{date_options_html}</div></details><details class='filter-picker'><summary id='name-filter-summary'>简称（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='names-all'>全选</button><button type='button' data-filter-action='names-none'>清空</button></div>{name_options_html}</div></details><details class='filter-picker'><summary id='category-filter-summary'>类别（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='categories-all'>全选</button><button type='button' data-filter-action='categories-none'>清空</button></div>{category_options_html}</div></details><details class='filter-picker'><summary id='signal-filter-summary'>顶底提示（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='signals-all'>全选</button><button type='button' data-filter-action='signals-none'>清空</button></div>{signal_options_html}</div></details><label class='sort-pick'>日期排序<select id='date-sort'><option value='asc'>升序（早→晚）</option><option value='desc'>降序（晚→早）</option></select></label><details class='column-picker'><summary>显示/隐藏列</summary><div class='column-list'>{column_options_html}</div></details><span id='visible-count'></span></div>
+<div class='toolbar'><details class='filter-picker'><summary id='date-filter-summary'>日期（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='dates-all'>全选</button><button type='button' data-filter-action='dates-none'>清空</button></div>{date_options_html}</div></details><details class='filter-picker'><summary id='name-filter-summary'>简称（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='names-all'>全选</button><button type='button' data-filter-action='names-none'>清空</button></div>{name_options_html}</div></details><details class='filter-picker'><summary id='category-filter-summary'>类别（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='categories-all'>全选</button><button type='button' data-filter-action='categories-none'>清空</button></div>{category_options_html}</div></details><details class='filter-picker'><summary id='signal-filter-summary'>顶底提示（全部）</summary><div class='filter-list'><div class='filter-actions'><button type='button' data-filter-action='signals-all'>全选</button><button type='button' data-filter-action='signals-none'>清空</button></div>{signal_options_html}</div></details><label class='sort-pick'>日期排序<select id='date-sort'><option value='asc'>升序（早→晚）</option><option value='desc' selected>降序（晚→早）</option></select></label><details class='column-picker'><summary>显示/隐藏列</summary><div class='column-list'>{column_options_html}</div></details><span id='visible-count'></span></div>
 <div class='table-wrap'><table id='result-table'><thead><tr>{header_cells_html}</tr></thead><tbody id='result-body'>{records_html}</tbody></table></div>
 {audit_section}
 {coverage_section}
