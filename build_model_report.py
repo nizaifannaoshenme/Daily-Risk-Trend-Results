@@ -180,12 +180,19 @@ def main() -> None:
     backup_banner = ("\n<section class='note'><strong>⚠ 这是公开源备份结果，不是 Wind 口径</strong><ul>"
                      "<li>Wind 配额不可用时的 Plan B，正常更新请用 Wind 版报告。</li>"
                      "<li><strong>申万一级行业</strong>的公开源序列缺交易日，缺口处 TMP/JAX 斜率失真，"
-                     "顶底提示不可信；宽基指数、中证系列与黄金的信号与 Wind 实测一致。</li>"
+                     "顶底提示不可信；宽基指数、中证系列的信号与 Wind 实测一致。</li>"
+                     "<li><strong>黄金</strong>用新浪主连，主力换月时点与 Wind 不同，信号可能不一致"
+                     "（2026-07~08 共 15 天不同，源于 05-20 Wind 仍取的临近交割合约有一笔近跌停成交）。</li>"
+                     "<li><strong>港股、美股</strong>：恒生指数、恒生科技、标普500、纳斯达克100、纳斯达克综合、"
+                     "道琼斯的顶底提示与 Wind 实测完全一致；罗素2000 用 IWM ETF 代理（收盘价约为指数的 1/10），"
+                     "顶底提示与 Wind 一致率 97.4%。</li>"
+                     "<li><strong>11 个恒生综合行业指数</strong>只有东财提供，东财在本机网络下时通时断，"
+                     "取不到时当天缺失。</li>"
                      "<li>万得全A、万得微盘股、万得双创公开源没有，本报告不含这 3 个标的。</li>"
-                     "<li>总市值公开源不提供，全部按“—”展示。</li></ul></section>") if use_ak else ""
+                     "<li>总市值公开源不提供；港股、美股成交额为原币未换汇，均按“—”展示。</li></ul></section>") if use_ak else ""
 
-    missing_note = ("<li><strong>字段缺失：</strong>总市值在公开源不提供，全部按“—”展示；"
-                    "其他结果字段均已返回。</li>" if use_ak else
+    missing_note = ("<li><strong>字段缺失：</strong>总市值在公开源不提供；港股、美股成交额为原币未换汇，"
+                    "均按“—”展示；其他结果字段均已返回。</li>" if use_ak else
                     "<li><strong>字段缺失：</strong>中证转债（000832.CSI）与 SHFE黄金（AU.SHF）的总市值字段在 Wind 中"
                     "未提供，按“—”展示；其他结果字段均已返回。</li>")
     note_section = (f"<section class='note'><strong>口径与数据说明</strong><ul>{metadata_html}"
